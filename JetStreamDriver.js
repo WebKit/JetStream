@@ -355,7 +355,7 @@ class Driver {
             try {
                 await benchmark.run();
             } catch(e) {
-                this.reportError(benchmark, e);
+                await this.reportError(benchmark, e);
                 throw e;
             }
 
@@ -476,7 +476,7 @@ class Driver {
         });
     }
 
-    reportError(benchmark, error) {
+    async reportError(benchmark, error) {
         this.pushError(benchmark.name, error);
 
         if (!isInBrowser)
@@ -489,6 +489,8 @@ class Driver {
         const benchmarkResultsUI = document.getElementById(`benchmark-${benchmark.name}`);
         benchmarkResultsUI.classList.remove("benchmark-running");
         benchmarkResultsUI.classList.add("benchmark-error");
+
+        await this.reportErrorToRunBenchmarkRunner();
     }
 
     pushError(name, error) {
@@ -644,13 +646,26 @@ class Driver {
 
     async reportScoreToRunBenchmarkRunner()
     {
+        await this.postToRunBenchmarkRunner(this.resultsJSON());
+    }
+
+    async reportErrorToRunBenchmarkRunner()
+    {
+        try {
+            await this.postToRunBenchmarkRunner(JSON.stringify({ errors: this.errors }));
+        } catch (e) {
+            console.error("Failed to report errors to the run-benchmark runner:", e);
+        }
+    }
+
+    async postToRunBenchmarkRunner(content)
+    {
         if (!isInBrowser)
             return;
 
         if (!JetStreamParams.report)
             return;
 
-        const content = this.resultsJSON();
         await fetch("/report", {
             method: "POST",
             headers: {
@@ -762,7 +777,16 @@ class Scripts {
 class ShellScripts extends Scripts {
     constructor(preloads) {
         super(preloads);
-        this.prefetchedResources = Object.create(null);;
+        this.prefetchedResources = Object.create(null);
+        // Shells may have no unhandledrejection event, so a rejected promise that nobody handles hangs the run.
+        // jsc exposes a per-realm hook instead; d8 reports unhandled
+        // rejections itself.
+        this.add(`(() => {
+            if (typeof setUnhandledRejectionCallback !== "function")
+                return;
+            const reject = top.currentReject;
+            setUnhandledRejectionCallback((promise, reason) => reject(reason));
+        })();`);
     }
 
     run() {
@@ -829,7 +853,13 @@ class ShellScripts extends Scripts {
 class BrowserScripts extends Scripts {
     constructor(preloads) {
         super(preloads);
-        this.add("window.onerror = top.currentReject;");
+        // Rejected promises that nobody handles never reach window.onerror, ex: a wasm module that doesn't
+        // compile hangs the run.
+        this.add(`(() => {
+            const reject = top.currentReject;
+            window.onerror = (message, source, lineno, colno, error) => reject(error ?? message);
+            window.onunhandledrejection = (event) => reject(event.reason);
+        })();`);
     }
 
     run() {
@@ -1815,9 +1845,7 @@ class AsyncWasmLegacyBenchmark extends Benchmark {
                 try {
                     andThen();
                 } catch(e) {
-                    console.log("error running wasm:", e);
-                    console.log(e.stack);
-                    throw e;
+                    top.currentReject(e);
                 }
             });
             `;
@@ -1829,11 +1857,7 @@ class AsyncWasmLegacyBenchmark extends Benchmark {
             preloadCount++;
             str += `JetStream.loadBlob(${JSON.stringify(name)}, "${resource}", () => {\n`;
         }
-        str += `doRun().catch((e) => {
-            console.log("error running wasm:", e);
-            console.log(e.stack)
-            throw e;
-        });`;
+        str += `doRun().catch((error) => { top.currentReject(error); });`;
         for (let i = 0; i < preloadCount; ++i) {
             str += `})`;
         }
