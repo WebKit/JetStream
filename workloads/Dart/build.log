@@ -1,5 +1,27 @@
-Built on Thu Aug 14 04:47:37 PM CEST 2025
-Cloning into 'wasm_gc_benchmarks'...
-13951e1 Roll new version of flute and regenerate flute-based benchmarks
-Copying files from wasm_gc_benchmarks/ into build/
+Built on 2026-12-09T17:10:21Z
+Downloading Dart SDK 3.14.3 (linux-x64)...
+Toolchain versions
+Dart SDK version: 3.14.3 (stable) (Tue Dec 8 00:01:08 2026 -0800) on "linux_x64"
+Getting sources...
+flute commit:
+712764b Bump the github-actions group with 2 updates
+Getting Dart dependencies...
+Resolving dependencies...
+Downloading packages...
++ characters 1.2.1 (1.4.1 available)
++ collection 1.17.0 (1.19.1 available)
++ engine 0.0.0 from path ../engine
++ flute 0.0.0 from path ../framework
++ js 0.6.5 (0.7.2 available)
++ material_color_utilities 0.2.0 (0.13.1 available)
++ meta 1.8.0 (1.19.0 available)
++ vector_math 2.1.4 (2.4.4 available)
++ web 0.5.1 (1.1.2 available)
+Changed 9 dependencies!
+7 packages have newer versions incompatible with dependency constraints.
+Try `dart pub outdated` for more information.
+Compiling flute.complex to wasm...
+Generated wasm module '../../build/flute.complex.dart2wasm.wasm', and JS init file '../../build/flute.complex.dart2wasm.mjs'.
+Compiling flute.todomvc to wasm...
+Generated wasm module '../../build/flute.todomvc.dart2wasm.wasm', and JS init file '../../build/flute.todomvc.dart2wasm.mjs'.
 Build success
