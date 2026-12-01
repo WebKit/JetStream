@@ -13,7 +13,7 @@ See [Governance.md](Governance.md) for more information.
 
 ## Getting Started, Setup Instructions
 
-- Install Node.js and (optionally) [jsvu](https://github.com/GoogleChromeLabs/jsvu) for conveniently getting recent builds of engine shells.
+- Install Node.js and (optionally) [esvu](https://github.com/devsnek/esvu) for conveniently getting recent builds of engine shells.
 - `npm install` the necessary dependencies.
 - `npm run server` for starting a local development server, then browse to http://localhost:8010.
 - `npm run test:shell` for running the benchmark in engine shells, or alternatively running directly, e.g., via `jsc cli.js`.

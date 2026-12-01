@@ -186,38 +186,17 @@ async function runTests() {
     }
 }
 
-function jsvuOSName() {
-    const osName = () => {
-        switch (os.platform()) {
-            case "win32":
-                return "win";
-            case "darwin":
-                return "mac";
-            case "linux":
-                return "linux";
-            default:
-                throw new Error("Unsupported OS");
-        }
-    };
-    const osArch = () => {
-        switch (os.arch()) {
-            case "x64":
-                return "64";
-            case "arm64":
-                return "64arm";
-            default:
-                throw new Error("Unsupported architecture");
-        }
-    };
-    return `${osName()}${osArch()}`;
-}
-
 const DEFAULT_JSC_LOCATION =
     "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc";
 
 async function testSetup() {
-    await sh("jsvu", `--engines=${SHELL_NAME}`, `--os=${jsvuOSName()}`);
-    let shellBinary = path.join(os.homedir(), ".jsvu/bin", SHELL_NAME);
+    try {
+        await sh("esvu", "install", SHELL_NAME);
+    } catch {
+        // Fall through so a previously installed or system shell can still be used.
+        logInfo(`esvu install ${SHELL_NAME} failed`);
+    }
+    let shellBinary = path.join(os.homedir(), ".esvu/bin", SHELL_NAME);
     if (!fs.existsSync(shellBinary) && SHELL_NAME == "javascriptcore")
         shellBinary = DEFAULT_JSC_LOCATION;
     if (!fs.existsSync(shellBinary)) throw new Error(`Could not find shell binary: ${shellBinary}`);
