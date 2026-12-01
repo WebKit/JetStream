@@ -41,9 +41,6 @@ function startWorker(file) {
 }
 
 function startCycle() {
-    if (!JetStream.isInBrowser)
-        throw new Error("Only works in browser");
-
     const tests = [
         JetStream.preload.rayTrace3D,
         JetStream.preload.accessNbody,
