@@ -596,13 +596,6 @@ class AsyncTaskWorker {
 
         if (AsyncTaskWorker._queue.length)
             AsyncTaskWorker._queue.pop()(this);
-        else {
-            var self = this;
-            setTimeout(function () {
-                if (self._currentTaskId == null)
-                    AsyncTaskWorker._workerSet.delete(self);
-            }, 1000);
-        }
 
         callback(event.data);
     }
@@ -688,5 +681,11 @@ class Benchmark {
             if (result.toString() !== expectedResults[i].toString())
                 throw new Error("Bad result");
         }
+    }
+
+    validate() {
+        for (const worker of AsyncTaskWorker._workerSet)
+            worker._webWorker.terminate();
+        AsyncTaskWorker._workerSet.clear();
     }
 };
