@@ -158,6 +158,27 @@ function assertThrows(message, func) {
   }
 })();
 
+(function testDefaultBenchmarkResultsWithTies() {
+  // Many iterations hit the 1 ms timing floor. Ties must not hide the slowest samples.
+  const results = [1000, ...Array(64).fill(1)];
+  for (const index of [50, 54, 60, 64])
+    results[index] = 4;
+  results[41] = results[63] = 2;
+
+  const benchmark = new DefaultBenchmark({
+    name: "results-with-ties",
+    files: [],
+    tags: ["js"],
+    iterations: results.length,
+    worstCaseCount: 4,
+  });
+  benchmark.processResults(results);
+
+  assertEquals(benchmark.firstIterationTime, 1000);
+  assertEquals(benchmark.worstTime, 4);
+  assertEquals(benchmark.averageTime, (64 + 4 * (4 - 1) + 2 * (2 - 1)) / 64);
+})();
+
 (function checkUtf16Sources() {
   // Test that only explicitly UTF16-enabled benchmarks can have sources
   // with non-8-byte characters.
