@@ -26,7 +26,6 @@
 
 // console.log = () => {};
 
-globalThis.setTimeout = (callback, timeout) => callback();
 globalThis.requestAnimationFrame = (callback) => callback();
 
 // JetStream benchmark.
@@ -53,18 +52,34 @@ class Benchmark {
     this.preloaded.particlesJson = JSON.parse(particles);
   }
 
+  async prepareForNextIteration() {
+    if (this.engine) {
+      this.engine.dispose();
+      this.engine = null;
+      // Give Babylon's deferred cleanup a turn before timing the next scene.
+      await new Promise(resolve => setTimeout(resolve, 1));
+    }
+  }
+
   async runIteration() {
-    const {classNames, cameraRotationLength} = await BabylonJSBenchmark.runComplexScene(
+    const {engine, classNames, cameraRotationLength} = await BabylonJSBenchmark.runComplexScene(
       this.preloaded.fortData,
       this.preloaded.cannonData,
       this.preloaded.particlesJson,
       100
     );
+    this.engine = engine;
     const lastResult = {
       classNames,
       cameraRotationLength
     };
     this.validateIteration(lastResult);
+  }
+
+  validate() {
+    // The driver calls this after the final timed iteration.
+    this.engine?.dispose();
+    this.engine = null;
   }
 
   validateIteration(lastResult) {
