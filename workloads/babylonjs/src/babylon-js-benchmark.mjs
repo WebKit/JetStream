@@ -91,8 +91,8 @@ export async function runComplexScene(
     scene.animate();
     scene.render();
   }
-  // Leak state to the outside.
   return {
+    engine,
     classNames,
     cameraRotationLength: scene.cameras[0].rotation.length(),
   };

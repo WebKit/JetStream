@@ -36,6 +36,13 @@ class Benchmark extends StartupBenchmark {
     });
   }
 
+  async prepareForNextIteration() {
+    if (this.iteration > 0) {
+      // Let callbacks from the previous bundle run before timing the next startup.
+      await new Promise(resolve => setTimeout(resolve, 1));
+    }
+  }
+
   runIteration() {
     const sourceCode = this.iterationSourceCodes[this.iteration];
     if (!sourceCode)
