@@ -3,7 +3,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using System.Globalization;
 
 namespace Sample
@@ -45,79 +44,69 @@ namespace Sample
         public abstract class StringMeasurement : BenchTask.Measurement
         {
             public override int InitialSamples => 3;
-            protected Random random;
-            protected char[] data;
-            protected int len = 64 * 1024;
+            // Keep len >= 4096 chars (8192 bytes UTF-16) so Normalize/ToLower/ToUpper/ToTitleCase
+            // results stay above Mono SGen's 8000-byte Large Object Space threshold, preserving
+            // the original 64K LOS allocation behavior instead of shifting into SGen's nursery.
+            protected const int len = 4 * 1024;
             protected string str;
 
-            public void InitializeString()
+            protected (char[] data, Random random) InitializeString()
             {
-                data = new char[len];
-                random = new(123456);
+                var data = new char[len];
+                var random = new Random(123456);
                 for (int i = 0; i < len; i++)
                 {
                     data[i] = (char)random.Next(0xd800);
                 }
                 str = new string(data);
+                return (data, random);
             }
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 InitializeString();
-                return Task.CompletedTask;
-            }
-
-            public override Task AfterBatch()
-            {
-                data = null;
-                return Task.CompletedTask;
             }
         }
 
         public class NormalizeMeasurement : StringMeasurement
         {
-            protected new int len = 8 * 1024;
             public override string Name => "Normalize";
-            public override void RunStep() => str.Normalize();
+            public override int RunStep() => str.Normalize().Length;
         }
 
         public class IsNormalizedMeasurement : StringMeasurement
         {
-            protected new int len = 8 * 1024;
             public override string Name => "IsNormalized";
-            public override void RunStep() => str.IsNormalized();
+            public override int RunStep() => str.IsNormalized() ? 1 : 0;
         }
 
         public abstract class ASCIIStringMeasurement : StringMeasurement
         {
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
-                data = new char[len];
-                random = new(123456);
+                var data = new char[len];
+                var random = new Random(123456);
                 for (int i = 0; i < len; i++)
                     data[i] = (char)random.Next(0x80);
 
                 str = new string(data);
-                return Task.CompletedTask;
             }
         }
 
         public class NormalizeMeasurementASCII : ASCIIStringMeasurement
-        {        
-            protected new int len = 8 * 1024;
+        {
             public override string Name => "Normalize ASCII";
-            public override void RunStep() => str.Normalize();
+            public override int RunStep() => str.Normalize().Length;
         }
 
         public class TextInfoMeasurement : StringMeasurement
         {
             protected TextInfo textInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 textInfo = new CultureInfo("de-DE").TextInfo;
-                InitializeString();
-                return Task.CompletedTask;
+                base.Initialize();
             }
             public override string Name => "TextInfo";
         }
@@ -125,21 +114,22 @@ namespace Sample
         public class TextInfoToLower : TextInfoMeasurement
         {
             public override string Name => "TextInfo ToLower";
-            public override void RunStep() => textInfo.ToLower(str);
+            public override int RunStep() => textInfo.ToLower(str).Length;
         }
 
         public class TextInfoToUpper : TextInfoMeasurement
         {
             public override string Name => "TextInfo ToUpper";
-            public override void RunStep() => textInfo.ToUpper(str);
+            public override int RunStep() => textInfo.ToUpper(str).Length;
         }
 
         public class TextInfoToTitleCase : TextInfoMeasurement
         {
             public override string Name => "TextInfo ToTitleCase";
-            public override void RunStep() => textInfo.ToTitleCase(str);
+            public override int RunStep() => textInfo.ToTitleCase(str).Length;
         }
 
+        // All cultures used by subclasses below must have collation data in icudt_no_CJK.dat.
         public abstract class StringsCompare : StringMeasurement
         {
             public override int InitialSamples => 5;
@@ -151,14 +141,13 @@ namespace Sample
 
             public void InitializeStringsForComparison()
             {
-                InitializeString();
+                var (data, random) = InitializeString();
                 needleSameAsStrEnd = new string(new ArraySegment<char>(data, len - 10, 10));
                 needleSameAsStrStart = new string(new ArraySegment<char>(data, 0, 10));
                 // worst case: strings may differ only with the last/first char
                 char originalLastChar = data[len-1];
                 data[len-1] = (char)random.Next(0x80);
                 strAsciiSuffix = new string(data);
-                int middleIdx = (int)(len/2);
                 data[len-1] = originalLastChar;
                 data[0] = (char)random.Next(0x80);
                 strAsciiPrefix = new string(data);
@@ -170,123 +159,114 @@ namespace Sample
         {
             protected CultureInfo cultureInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 cultureInfo = new CultureInfo("sk-SK");
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String Compare";
-            public override void RunStep() => string.Compare(str, strAsciiSuffix, cultureInfo, CompareOptions.None);
+            public override int RunStep() => string.Compare(str, strAsciiSuffix, cultureInfo, CompareOptions.None);
         }
 
         public class StringEqualsMeasurement : StringsCompare
         {
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String Equals";
-            public override void RunStep() => string.Equals(str, strAsciiSuffix, StringComparison.InvariantCulture);
+            public override int RunStep() => string.Equals(str, strAsciiSuffix, StringComparison.InvariantCulture) ? 1 : 0;
         }
 
         public class CompareInfoCompareMeasurement : StringsCompare
         {
             protected CompareInfo compareInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 compareInfo = new CultureInfo("tr-TR").CompareInfo;
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "CompareInfo Compare";
-            public override void RunStep() => compareInfo.Compare(str, strAsciiSuffix);
+            public override int RunStep() => compareInfo.Compare(str, strAsciiSuffix);
         }
 
         public class CompareInfoStartsWithMeasurement : StringsCompare
         {
             protected CompareInfo compareInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
-                compareInfo = new CultureInfo("hy-AM").CompareInfo;
+                compareInfo = new CultureInfo("pl-PL").CompareInfo;
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "CompareInfo IsPrefix";
-            public override void RunStep() => compareInfo.IsPrefix(str, strAsciiSuffix);
+            public override int RunStep() => compareInfo.IsPrefix(str, strAsciiSuffix) ? 1 : 0;
         }
 
         public class CompareInfoEndsWithMeasurement : StringsCompare
         {
             protected CompareInfo compareInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 compareInfo = new CultureInfo("it-IT").CompareInfo;
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "CompareInfo IsSuffix";
-            public override void RunStep() => compareInfo.IsSuffix(str, strAsciiPrefix);
+            public override int RunStep() => compareInfo.IsSuffix(str, strAsciiPrefix) ? 1 : 0;
         }
 
         public class StringStartsWithMeasurement : StringsCompare
         {
             protected CultureInfo cultureInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
-                cultureInfo = new CultureInfo("bs-BA");
+                cultureInfo = new CultureInfo("cs-CZ");
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String StartsWith";
-            public override void RunStep() => str.StartsWith(strAsciiSuffix, false, cultureInfo);
+            public override int RunStep() => str.StartsWith(strAsciiSuffix, false, cultureInfo) ? 1 : 0;
         }
 
         public class StringEndsWithMeasurement : StringsCompare
         {
             protected CultureInfo cultureInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 cultureInfo = new CultureInfo("nb-NO");
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String EndsWith";
-            public override void RunStep() => str.EndsWith(strAsciiPrefix, false, cultureInfo);
+            public override int RunStep() => str.EndsWith(strAsciiPrefix, false, cultureInfo) ? 1 : 0;
         }
 
         public class StringIndexOfMeasurement : StringsCompare
         {
             protected CompareInfo compareInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 compareInfo = new CultureInfo("nb-NO").CompareInfo;
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String IndexOf";
-            public override void RunStep() => compareInfo.IndexOf(str, needleSameAsStrEnd, CompareOptions.None);
+            public override int RunStep() => compareInfo.IndexOf(str, needleSameAsStrEnd, CompareOptions.None);
         }
 
         public class StringLastIndexOfMeasurement : StringsCompare
         {
             protected CompareInfo compareInfo;
 
-            public override Task BeforeBatch()
+            public override void Initialize()
             {
                 compareInfo = new CultureInfo("nb-NO").CompareInfo;
                 InitializeStringsForComparison();
-                return Task.CompletedTask;
             }
             public override string Name => "String LastIndexOf";
-            public override void RunStep() => compareInfo.LastIndexOf(str, needleSameAsStrStart, CompareOptions.None);
+            public override int RunStep() => compareInfo.LastIndexOf(str, needleSameAsStrStart, CompareOptions.None);
         }
     }
 }
