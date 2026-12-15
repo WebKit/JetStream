@@ -6,23 +6,23 @@ of a 3D scene using Mono Interpreter & AOT. Source code: [.NET](workloads/dotnet
 
 ## The Benchmark
 
-Consists of two halves:
+Consists of two halves that run synchronously on each iteration and return a deterministic checksum verified by `validate()`:
 
-1) BenchTasks, which is a series of micro-benchmarks:
-    1) Exception throw/catch.
-    1) JSON serialization/deserialization.
-    1) String operations.
+1) BenchTasks, a series of micro-benchmarks across three suites:
+    1) Exception handling (`ExceptionsTask`: non-throwing baselines plus throw/catch/filter).
+    1) JSON serialization/deserialization (`JsonTask`).
+    1) String and ICU globalization operations (`StringTask`, backed by `icudt_no_CJK.dat`).
 
-1) RayTracer
+1) Single-threaded RayTracer.
 
-They run for different iterations/sizes, respectively for each half, depending on the variant (AOT/interpreter). The values to adjust the workloads are passed in from benchmark.js.
+They run with flavor-specific batch and scene sizes configured in `benchmark.js`.
 
 
 ## Build instructions
 
 Download .NET SDK 11.0 from [dotnet.microsoft.com/download/dotnet/11.0](https://dotnet.microsoft.com/download/dotnet/11.0) and install the `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
-Run `build.sh` script. It will build the benchmark code twice (for Mono interpreter & AOT).
+Run `build.sh` script. It will build the benchmark code twice (for Mono interpreter & AOT). If a toolchain or workload update changes the deterministic output checksums, update the expected values in `benchmark.js`.
 
 ## Background on .NET / build output files
 

@@ -85,10 +85,10 @@ namespace RayTracer
         }
 
         /// <summary>
-        /// Renders the given scene in a background thread.
+        /// Renders the given scene synchronously on the current thread.
+        /// </summary>
         /// <param name="scene">The scene to render</param>
-        /// <returns>A bitmap of the rendered scene.</returns>
-        public async Task RenderScene(Scene scene, byte[] rgbaBytes, int width = -1, int height = -1, int hardwareConcurrency = 1)
+        public void RenderScene(Scene scene, byte[] rgbaBytes, int width = -1, int height = -1)
         {
             if (width == -1 || height == -1)
             {
@@ -100,19 +100,8 @@ namespace RayTracer
                 renderSize = new Size(width, height);
             }
 
-            var stripes = Divide (height, hardwareConcurrency);
-            var fragCount = stripes.Length;
-            var renderer = new Task[fragCount];
-            var buffers = new ArraySegment<byte>[fragCount];
-            var factory = new TaskFactory();
-            for (int i = 0; i < fragCount; i++)
-            {
-                Stripe f = stripes[i];
-                ArraySegment<byte> dest = buffers[i] = SliceForStripe(rgbaBytes, width, height, f);
-                renderer[i] = factory.StartNew (() => RenderRange (scene, dest, width, height, f),
-                                                TaskCreationOptions.LongRunning);
-            }
-            await Task.WhenAll(renderer).ConfigureAwait(false);
+            var stripe = new Stripe { YStart = 0, YEnd = height };
+            RenderRange(scene, SliceForStripe(rgbaBytes, width, height, stripe), width, height, stripe);
         }
 
         // A region of the final image constrained to a rectangle from (0, YStart) to (Width, YEnd)

@@ -7,5 +7,9 @@
     <DisableBuildCompression>true</DisableBuildCompression>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <WasmEmitSymbolMap>true</WasmEmitSymbolMap>
+    <!-- Emit only the stock icudt_no_CJK.dat shard (sets globalizationMode "custom"
+         and covers every culture in StringTask; keep in sync with benchmark.js and
+         dotnetPreloads() in JetStreamDriver.js). -->
+    <BlazorIcuDataFileName>icudt_no_CJK.dat</BlazorIcuDataFileName>
   </PropertyGroup>
 </Project>

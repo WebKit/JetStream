@@ -1864,7 +1864,7 @@ function dotnetPreloads(type)
         dotnetNativeUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/dotnet.native.js`,
         dotnetRuntimeUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/dotnet.runtime.js`,
         wasmBinaryUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/dotnet.native.wasm`,
-        icuCustomUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/icudt_CJK.dat`,
+        icuCustomUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/icudt_no_CJK.dat`,
         dllCollectionsUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/System.Collections.wasm`,
         dllComponentModelPrimitivesUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/System.ComponentModel.Primitives.wasm`,
         dllComponentModelTypeConverterUrl: `./workloads/dotnet/build-${type}/wwwroot/_framework/System.ComponentModel.TypeConverter.wasm`,
