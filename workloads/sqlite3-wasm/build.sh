@@ -16,7 +16,7 @@ emcc --version | head -n1 | tee -a "$BUILD_LOG"
 echo -e "wasm-strip $(wasm-strip --version)\n" | tee -a "$BUILD_LOG"
 
 # Check https://sqlite.org/download.html and update the source link, if needed.
-SQLITE_SRC_URL="https://sqlite.org/2025/sqlite-src-3480000.zip"
+SQLITE_SRC_URL="https://sqlite.org/2026/sqlite-src-3550000.zip"
 echo -e "Getting sources from $SQLITE_SRC_URL\n" | tee -a "$BUILD_LOG"
 SQLITE_SRC_FILE="$(basename $SQLITE_SRC_URL)"
 curl -o "$SQLITE_SRC_FILE" $SQLITE_SRC_URL
@@ -26,8 +26,18 @@ unzip "$SQLITE_SRC_FILE"
 echo "Building..." | tee -a "$BUILD_LOG"
 pushd sqlite-src-*/
 ./configure
+# ext/wasm/GNUmakefile expects the amalgamation to exist already.
+make sqlite3.c
 cd ext/wasm
-make dist
+# Emscripten 6.0.2 removed `wasmBinary` from the default INCOMING_MODULE_JS_API
+# list, and setting the list replaces the default, so name every Module property
+# that benchmark.js and the speedtest1 glue code pass in.
+# `make dist` no longer builds speedtest1, so build that target directly:
+# - WASM_CUSTOM_INSTANTIATE=0 uses Emscripten's loader instead of SQLite's
+#   fetch()-based one, which JS shells don't have.
+# - emcc_opt=-Oz matches the optimization level that `make dist` used.
+EMCC_CFLAGS="-sINCOMING_MODULE_JS_API=wasmBinary,print,printErr,preRun,postRun,noInitialRun" \
+    make speedtest1 WASM_CUSTOM_INSTANTIATE=0 emcc_opt=-Oz
 popd
 
 echo "Copying files from sqlite-src-*/ext/wasm/ into build/" | tee -a "$BUILD_LOG"
