@@ -1495,7 +1495,7 @@ class DefaultBenchmark extends Benchmark {
         this.firstIterationScore = toScore(results[0]);
 
         results = results.slice(1);
-        results.sort((a, b) => a < b ? 1 : -1);
+        results.sort((a, b) => b - a);
         for (let i = 0; i + 1 < results.length; ++i)
             console.assert(results[i] >= results[i + 1]);
 
