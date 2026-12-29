@@ -50,9 +50,10 @@ namespace Sample
             bool increaseCounter = false;
             int unusedCounter;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 DoNothing();
+                return unusedCounter;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -69,14 +70,16 @@ namespace Sample
             public override int InitialSamples => 10000;
             bool doThrow = false;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
                     DoNothing();
                 } catch
                 {
+                    return 1;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -92,7 +95,7 @@ namespace Sample
             public override string Name => "TryCatchThrow";
             bool doThrow = true;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
@@ -100,7 +103,9 @@ namespace Sample
                 }
                 catch
                 {
+                    return 1;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -116,7 +121,7 @@ namespace Sample
             public override string Name => "TryCatchFilter";
             bool doThrow = false;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
@@ -124,7 +129,9 @@ namespace Sample
                 }
                 catch (Exception e) when (e.Message == "message")
                 {
+                    return 1;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -140,7 +147,7 @@ namespace Sample
             public override string Name => "TryCatchFilterInline";
             bool doThrow = false;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
@@ -148,7 +155,9 @@ namespace Sample
                 }
                 catch (Exception e) when (e.Message == "message")
                 {
+                    return 1;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -164,7 +173,7 @@ namespace Sample
             public override string Name => "TryCatchFilterThrow";
             bool doThrow = true;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
@@ -172,10 +181,13 @@ namespace Sample
                 }
                 catch (Exception e) when (e.Message == "message")
                 {
+                    return 1;
                 }
                 catch
                 {
+                    return 2;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -191,7 +203,7 @@ namespace Sample
             public override string Name => "TryCatchFilterThrowApplies";
             bool doThrow = true;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 try
                 {
@@ -199,7 +211,9 @@ namespace Sample
                 }
                 catch (Exception e) when (e.Message == "Reached DoThrow and threw")
                 {
+                    return 1;
                 }
+                return 0;
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -215,7 +229,7 @@ namespace Sample
             public override string Name => "TryFinally";
             int j = 1;
 
-            public override void RunStep()
+            public override int RunStep()
             {
                 int i = 0;
                 try
@@ -228,6 +242,7 @@ namespace Sample
                 }
                 if (i != 2)
                     throw new System.Exception("Internal error");
+                return i;
             }
         }
     }

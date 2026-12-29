@@ -25,7 +25,7 @@ public abstract class BenchTask
     {
         var measurement = Measurements[measurementIdx];
         await measurement.BeforeBatch();
-        await measurement.RunBatch(batchSize);
+        measurement.RunBatch(batchSize);
         await measurement.AfterBatch();
     }
 
@@ -53,11 +53,13 @@ public abstract class BenchTask
         public virtual int RunLength => 5000;
         public virtual Task<bool> IsEnabled() => Task.FromResult(true);
 
+        public virtual void Initialize() { }
+
         public virtual Task BeforeBatch() { return Task.CompletedTask; }
 
         public virtual Task AfterBatch() { return Task.CompletedTask; }
 
-        public virtual void RunStep() { }
+        public virtual int RunStep() => 0;
         public virtual async Task RunStepAsync() { await Task.CompletedTask; }
 
         public virtual bool HasRunStepAsync => false;
@@ -103,21 +105,17 @@ public abstract class BenchTask
             }
         }
 
-        public async Task RunBatch(int batchSize)
+        public int RunBatch(int batchSize)
         {
-            int initialSamples = InitialSamples;
-            try
+            int steps = InitialSamples * batchSize;
+            int sum = 0;
+            unchecked
             {
-                for (currentStep = 0; currentStep < initialSamples * batchSize; currentStep++)
+                for (int i = 0; i < steps; i++)
                 {
-                    if (HasRunStepAsync)
-                        await RunStepAsync();
-                    else
-                        RunStep();
+                    sum += RunStep();
                 }
-            }
-            catch (Exception)
-            {
+                return sum * 31 + steps;
             }
         }
     }

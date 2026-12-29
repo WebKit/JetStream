@@ -52,7 +52,7 @@ class Benchmark {
                     behavior: "dotnetwasm"
                 },
                 {
-                    name: "icudt_CJK.dat",
+                    name: "icudt_no_CJK.dat",
                     resolvedUrl:  JetStream.preload.icuCustomUrl,
                     buffer: await JetStream.getBinary(JetStream.preload.icuCustomUrl),
                     behavior: "icu"
@@ -168,12 +168,13 @@ class Benchmark {
         this.dotnet = (await JetStream.dynamicImport(JetStream.preload.dotnetUrl)).dotnet;
 
         // This drives the workload size for BenchTasks half of the test.
-        this.benchTasksBatchSize = dotnetFlavor === "aot" ? 50 : 10;
+        this.benchTasksBatchSize = dotnetFlavor === "aot" ? 2 : 1;
 
         // These drive the workload size for RayTrace half of the test.
-        this.hardwareConcurrency = 1;
         this.sceneWidth = dotnetFlavor === "aot" ? 100 : 50;
         this.sceneHeight = dotnetFlavor === "aot" ? 100 : 50;
+
+        this.checksums = [];
     }
     async runIteration() {
         if (!this.exports) {
@@ -181,6 +182,23 @@ class Benchmark {
             this.exports = await api.getAssemblyExports("dotnet.dll");
         }
 
-        await this.exports.Interop.RunIteration(this.benchTasksBatchSize, this.sceneWidth, this.sceneHeight, this.hardwareConcurrency);
+        const checksum = this.exports.Interop.RunIteration(
+            this.benchTasksBatchSize,
+            this.sceneWidth,
+            this.sceneHeight
+        );
+        this.checksums.push(checksum);
+    }
+    validate(iterations) {
+        // Checksum covers executed step counts, BenchTask result sizes/outcomes, and
+        // RayTracer pixels; depends on batch/scene sizes and the .NET/ICU build, so
+        // update these constants after running build.sh or retuning.
+        const expected = dotnetFlavor === "aot" ? -735610458 : 1724631220;
+        if (this.checksums.length !== iterations)
+            throw new Error(`Expected ${iterations} iterations, got ${this.checksums.length}`);
+        for (let i = 0; i < this.checksums.length; i++) {
+            if (this.checksums[i] !== expected)
+                throw new Error(`Iteration ${i} checksum mismatch: got ${this.checksums[i]}, expected ${expected}`);
+        }
     }
 }
