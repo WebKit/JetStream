@@ -1,3 +1,34 @@
+// Prepended to dotnet.native.js by build.sh. The .NET runtime's JS reads and
+// writes the wasm memory through typed-array views, which use the host byte
+// order. On big-endian hosts, wrap them so that element access is little-endian.
+var __wasmHeapIsLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+function __wasmHeapView(Ctor, buffer) {
+  var view = new Ctor(buffer);
+  if (__wasmHeapIsLE) return view;
+  var kind = Ctor.name.slice(0, -"Array".length), size = Ctor.BYTES_PER_ELEMENT;
+  var data = new DataView(buffer), getter = "get" + kind, setter = "set" + kind;
+  var isIndex = (prop) => typeof prop === "string" && prop.length > 0 &&
+      prop.charCodeAt(0) >= 48 && prop.charCodeAt(0) <= 57;
+  return new Proxy(view, {
+    get(target, prop) {
+      if (isIndex(prop)) {
+        var offset = prop * size;
+        return offset + size <= data.byteLength ? data[getter](offset, true) : undefined;
+      }
+      var value = target[prop];
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+    set(target, prop, value) {
+      if (isIndex(prop)) {
+        var offset = prop * size;
+        if (offset + size <= data.byteLength) data[setter](offset, value, true);
+      } else {
+        target[prop] = value;
+      }
+      return true;
+    },
+  });
+}
 // This code implements the `-sMODULARIZE` settings by taking the generated
 // JS program code (INNER_JS_CODE) and wrapping it in a factory function.
 
@@ -296,15 +327,15 @@ function updateMemoryViews() {
   if (HEAP8?.buffer?.resizable) return;
   var b = getMemoryBuffer();
   Module['HEAP8'] = HEAP8 = new Int8Array(b);
-  Module['HEAP16'] = HEAP16 = new Int16Array(b);
+  Module['HEAP16'] = HEAP16 = __wasmHeapView(Int16Array, b);
   Module['HEAPU8'] = HEAPU8 = new Uint8Array(b);
-  Module['HEAPU16'] = HEAPU16 = new Uint16Array(b);
-  Module['HEAP32'] = HEAP32 = new Int32Array(b);
-  Module['HEAPU32'] = HEAPU32 = new Uint32Array(b);
-  Module['HEAPF32'] = HEAPF32 = new Float32Array(b);
-  Module['HEAPF64'] = HEAPF64 = new Float64Array(b);
-  Module['HEAP64'] = HEAP64 = new BigInt64Array(b);
-  Module['HEAPU64'] = HEAPU64 = new BigUint64Array(b);
+  Module['HEAPU16'] = HEAPU16 = __wasmHeapView(Uint16Array, b);
+  Module['HEAP32'] = HEAP32 = __wasmHeapView(Int32Array, b);
+  Module['HEAPU32'] = HEAPU32 = __wasmHeapView(Uint32Array, b);
+  Module['HEAPF32'] = HEAPF32 = __wasmHeapView(Float32Array, b);
+  Module['HEAPF64'] = HEAPF64 = __wasmHeapView(Float64Array, b);
+  Module['HEAP64'] = HEAP64 = __wasmHeapView(BigInt64Array, b);
+  Module['HEAPU64'] = HEAPU64 = __wasmHeapView(BigUint64Array, b);
 }
 
 // include: memoryprofiler.js
