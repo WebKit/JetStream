@@ -21,6 +21,9 @@ echo -e "Getting sources from $SQLITE_SRC_URL\n" | tee -a "$BUILD_LOG"
 SQLITE_SRC_FILE="$(basename $SQLITE_SRC_URL)"
 curl -o "$SQLITE_SRC_FILE" $SQLITE_SRC_URL
 unzip "$SQLITE_SRC_FILE"
+# SQLite's JS reads and writes the wasm memory in host byte order; make it work
+# on big-endian hosts as well.
+patch -d sqlite-src-*/ -p1 < big-endian.patch
 
 # Paths and information in make output could be sensitive, so don't save in log.
 echo "Building..." | tee -a "$BUILD_LOG"
@@ -36,7 +39,9 @@ cd ext/wasm
 # - WASM_CUSTOM_INSTANTIATE=0 uses Emscripten's loader instead of SQLite's
 #   fetch()-based one, which JS shells don't have.
 # - emcc_opt=-Oz matches the optimization level that `make dist` used.
-EMCC_CFLAGS="-sINCOMING_MODULE_JS_API=wasmBinary,print,printErr,preRun,postRun,noInitialRun" \
+# - SUPPORT_BIG_ENDIAN does the same as big-endian.patch for Emscripten's own
+#   JS glue.
+EMCC_CFLAGS="-sINCOMING_MODULE_JS_API=wasmBinary,print,printErr,preRun,postRun,noInitialRun -sSUPPORT_BIG_ENDIAN=1" \
     make speedtest1 WASM_CUSTOM_INSTANTIATE=0 emcc_opt=-Oz
 popd
 
