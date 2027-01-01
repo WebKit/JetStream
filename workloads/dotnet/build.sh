@@ -35,6 +35,17 @@ for version in "interp" "aot"; do
     # don't always support streaming compilation.)
     perl -pi -e "s|\Q&&\E[a-zA-Z]\Q('WebAssembly resource does not have the expected content type \"application/wasm\", so falling back to slower ArrayBuffer instantiation.')\E||g" ./build-$version/wwwroot/_framework/dotnet.js
 
+    # The runtime's JS accesses the wasm memory through typed-array views in
+    # host byte order. Wrap them on big-endian hosts (see the helper file).
+    NATIVE_JS="./build-$version/wwwroot/_framework/dotnet.native.js"
+    perl -pi -e 's/= new (Int16|Uint16|Int32|Uint32|Float32|Float64|BigInt64|BigUint64)Array\(b\);/= __wasmHeapView($1Array, b);/' "$NATIVE_JS"
+    if [ "$(grep -c '__wasmHeapView(' "$NATIVE_JS")" != 8 ]; then
+        echo "Error: unexpected heap view setup in dotnet.native.js" >&2
+        exit 1
+    fi
+    cat big-endian-heap-views.js "$NATIVE_JS" > "$NATIVE_JS.tmp"
+    mv "$NATIVE_JS.tmp" "$NATIVE_JS"
+
     echo "Copying symbol maps..." | tee -a "$BUILD_LOG"
     cp ./src/dotnet/obj/Release/net11.0/wasm/for-publish/dotnet.native.js.symbols ./build-$version/wwwroot/_framework/
 
