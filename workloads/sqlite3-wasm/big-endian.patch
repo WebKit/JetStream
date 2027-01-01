@@ -1,0 +1,64 @@
+--- a/ext/wasm/common/whwasmutil.c-pp.js
++++ b/ext/wasm/common/whwasmutil.c-pp.js
+@@ -560,6 +560,29 @@
+     })
+   )));
+ 
++  /*
++    TypedArray views use the byte order of the host, but WASM memory
++    is always little-endian, so peek() and poke() go through a
++    DataView on big-endian hosts.
++  */
++  const __hostIsBigEndian =
++        new Uint8Array(new Uint16Array([1]).buffer)[0] === 0;
++  const __dvAccessor = nu({
++    i1: 'Int8', i8: 'Int8', i16: 'Int16', i32: 'Int32', i64: 'BigInt64',
++    f32: 'Float32', f64: 'Float64', double: 'Float64'
++  });
++  const __dataView = ()=>(memoryViewNeedsUpdate(cache._viewDV)
++                          ? (cache._viewDV=new DataView(cache.memory.buffer))
++                          : cache._viewDV);
++  const __peekAt = __hostIsBigEndian
++        ? (type, heaper, heap, p)=>__dataView()['get'+__dvAccessor[type]](
++            (p >> heaper.shift) << heaper.shift, true)
++        : (type, heaper, heap, p)=>heap[p >> heaper.shift];
++  const __pokeAt = __hostIsBigEndian
++        ? (type, heaper, heap, p, v)=>__dataView()['set'+__dvAccessor[type]](
++            (p >> heaper.shift) << heaper.shift, v, true)
++        : (type, heaper, heap, p, v)=>heap[p >> heaper.shift] = v;
++
+   /** Convenience (and faster) equivalent of this.heapForSize(8,false). */
+   target.heap8 = __HEAP8;
+   /** Convenience (and faster) equivalent of this.heapForSize(8,true). */
+@@ -998,14 +1021,14 @@
+       for (let i = 0; i < ptr.length; ++i) {
+         const p = Number(ptr[i]);
+         res[i] = (__HEAP64===heaper)
+-          ? __BigInt(heap[p >> heaper.shift])
+-          : Number(heap[p >> heaper.shift]);
++          ? __BigInt(__peekAt(type, heaper, heap, p))
++          : Number(__peekAt(type, heaper, heap, p));
+       }
+       return res;
+     }
+     return (__HEAP64===heaper)
+-          ? __BigInt(heap[Number(ptr) >> heaper.shift])
+-          : Number(heap[Number(ptr) >> heaper.shift]);
++          ? __BigInt(__peekAt(type, heaper, heap, Number(ptr)))
++          : Number(__peekAt(type, heaper, heap, Number(ptr)));
+   };
+ 
+   /**
+@@ -1031,10 +1054,10 @@
+     if( __HEAP64===heaper && 'bigint'!==typeof value ) value = __BigInt(value);
+     if( Array.isArray(ptr) ){
+       for(const p of (Array.isArray(ptr) ? ptr : [ptr])){
+-        heap[Number(ptr/*tag:64bit*/) >> heaper.shift] = value;
++        __pokeAt(type, heaper, heap, Number(ptr/*tag:64bit*/), value);
+       }
+     }else{
+-      heap[Number(ptr) >> heaper.shift] = value;
++      __pokeAt(type, heaper, heap, Number(ptr), value);
+     }
+     return this;
+   };
