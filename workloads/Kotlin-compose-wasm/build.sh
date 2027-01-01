@@ -50,6 +50,18 @@ if grep -nE '^\s*import\s' build/compose-benchmarks-benchmarks.import-object.mjs
 fi
 cp $BUILD_SRC_DIR/skiko.{wasm,mjs} build/ | tee -a "$BUILD_LOG"
 git apply skiko-disable-instantiate.patch | tee -a "$BUILD_LOG"
+# skiko.mjs is prebuilt without -sSUPPORT_BIG_ENDIAN, so its glue accesses the
+# wasm memory in host byte order. Apply Emscripten's rewrite for that setting.
+EMSCRIPTEN_DIR="$(dirname "$(realpath "$(which emcc)")")"
+"${EMSDK_NODE:-node}" "$EMSCRIPTEN_DIR/tools/acorn-optimizer.mjs" build/skiko.mjs littleEndianHeap --export-es6 > build/skiko.le.mjs
+cat skiko-little-endian-heap.js build/skiko.le.mjs \
+  | sed 's|HEAP8 = new Int8Array(b);|HEAP8 = new Int8Array(b); HEAP_DATA_VIEW = new DataView(b);|' \
+  > build/skiko.mjs
+rm build/skiko.le.mjs
+if ! grep -q 'HEAP_DATA_VIEW = new DataView(b);' build/skiko.mjs; then
+  echo "Error: could not set up HEAP_DATA_VIEW in skiko.mjs" >&2
+  exit 1
+fi
 cp $BUILD_SRC_DIR/composeResources/compose_benchmarks.benchmarks.generated.resources/drawable/example1_cat.jpg build/ | tee -a "$BUILD_LOG"
 cp $BUILD_SRC_DIR/composeResources/compose_benchmarks.benchmarks.generated.resources/drawable/compose-multiplatform.png build/ | tee -a "$BUILD_LOG"
 cp $BUILD_SRC_DIR/composeResources/compose_benchmarks.benchmarks.generated.resources/files/example1_compose-community-primary.png build/ | tee -a "$BUILD_LOG"
