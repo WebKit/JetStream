@@ -187,6 +187,8 @@ class EmscriptenSjLj extends EmscriptenEH {}
 // include: runtime_debug.js
 // end include: runtime_debug.js
 // Memory management
+/** @type {!DataView} */ var HEAP_DATA_VIEW;
+
 var runtimeInitialized = false;
 
 function updateMemoryViews() {
@@ -194,9 +196,12 @@ function updateMemoryViews() {
   HEAP8 = new Int8Array(b);
   HEAP16 = new Int16Array(b);
   HEAPU8 = new Uint8Array(b);
+  HEAPU16 = new Uint16Array(b);
   HEAP32 = new Int32Array(b);
   HEAPU32 = new Uint32Array(b);
   HEAP64 = new BigInt64Array(b);
+  HEAP_DATA_VIEW = new DataView(b);
+  LE_HEAP_UPDATE();
 }
 
 // include: memoryprofiler.js
@@ -359,6 +364,24 @@ class ExitStatus {
   }
 }
 
+/** @type {!Uint16Array} */ var HEAPU16;
+
+/** @type {!Uint32Array} */ var HEAPU32;
+
+var LE_ATOMICS_NATIVE_BYTE_ORDER = [];
+
+var LE_HEAP_LOAD_I32 = byteOffset => HEAP_DATA_VIEW.getInt32(byteOffset, true);
+
+var LE_HEAP_LOAD_U32 = byteOffset => HEAP_DATA_VIEW.getUint32(byteOffset, true);
+
+var LE_HEAP_STORE_I16 = (byteOffset, value) => HEAP_DATA_VIEW.setInt16(byteOffset, value, true);
+
+var LE_HEAP_STORE_I32 = (byteOffset, value) => HEAP_DATA_VIEW.setInt32(byteOffset, value, true);
+
+var LE_HEAP_STORE_I64 = (byteOffset, value) => HEAP_DATA_VIEW.setBigInt64(byteOffset, value, true);
+
+var LE_HEAP_STORE_U32 = (byteOffset, value) => HEAP_DATA_VIEW.setUint32(byteOffset, value, true);
+
 var callRuntimeCallbacks = callbacks => {
   while (callbacks.length > 0) {
     // Pass the module as the first argument.
@@ -374,7 +397,7 @@ var onPreRuns = [];
 
 var syscallGetVarargI = () => {
   // the `+` prepended here is necessary to convince the JSCompiler that varargs is indeed a number.
-  var ret = HEAP32[((+SYSCALLS.varargs) >> 2)];
+  var ret = LE_HEAP_LOAD_I32(((+SYSCALLS.varargs) >> 2) * 4);
   SYSCALLS.varargs += 4;
   return ret;
 };
@@ -2905,8 +2928,6 @@ var FS = {
    * @return {string}
    */ var UTF8ToString = (ptr, maxBytesToRead, ignoreNul) => ptr ? UTF8ArrayToString(HEAPU8, ptr, maxBytesToRead, ignoreNul) : "";
 
-/** @type {!Uint32Array} */ var HEAPU32;
-
 /** not-@type {!BigInt64Array} */ var HEAP64;
 
 var SYSCALLS = {
@@ -2932,39 +2953,39 @@ var SYSCALLS = {
     return dir + "/" + path;
   },
   writeStat(buf, stat) {
-    HEAPU32[((buf) >> 2)] = stat.dev;
-    HEAPU32[(((buf) + (4)) >> 2)] = stat.mode;
-    HEAPU32[(((buf) + (8)) >> 2)] = stat.nlink;
-    HEAPU32[(((buf) + (12)) >> 2)] = stat.uid;
-    HEAPU32[(((buf) + (16)) >> 2)] = stat.gid;
-    HEAPU32[(((buf) + (20)) >> 2)] = stat.rdev;
-    HEAP64[(((buf) + (24)) >> 3)] = BigInt(stat.size);
-    HEAP32[(((buf) + (32)) >> 2)] = 4096;
-    HEAP32[(((buf) + (36)) >> 2)] = stat.blocks;
+    LE_HEAP_STORE_U32(((buf) >> 2) * 4, stat.dev);
+    LE_HEAP_STORE_U32((((buf) + (4)) >> 2) * 4, stat.mode);
+    LE_HEAP_STORE_U32((((buf) + (8)) >> 2) * 4, stat.nlink);
+    LE_HEAP_STORE_U32((((buf) + (12)) >> 2) * 4, stat.uid);
+    LE_HEAP_STORE_U32((((buf) + (16)) >> 2) * 4, stat.gid);
+    LE_HEAP_STORE_U32((((buf) + (20)) >> 2) * 4, stat.rdev);
+    LE_HEAP_STORE_I64((((buf) + (24)) >> 3) * 8, BigInt(stat.size));
+    LE_HEAP_STORE_I32((((buf) + (32)) >> 2) * 4, 4096);
+    LE_HEAP_STORE_I32((((buf) + (36)) >> 2) * 4, stat.blocks);
     var atime = stat.atime.getTime();
     var mtime = stat.mtime.getTime();
     var ctime = stat.ctime.getTime();
-    HEAP64[(((buf) + (40)) >> 3)] = BigInt(Math.floor(atime / 1e3));
-    HEAPU32[(((buf) + (48)) >> 2)] = (atime % 1e3) * 1e3 * 1e3;
-    HEAP64[(((buf) + (56)) >> 3)] = BigInt(Math.floor(mtime / 1e3));
-    HEAPU32[(((buf) + (64)) >> 2)] = (mtime % 1e3) * 1e3 * 1e3;
-    HEAP64[(((buf) + (72)) >> 3)] = BigInt(Math.floor(ctime / 1e3));
-    HEAPU32[(((buf) + (80)) >> 2)] = (ctime % 1e3) * 1e3 * 1e3;
-    HEAP64[(((buf) + (88)) >> 3)] = BigInt(stat.ino);
+    LE_HEAP_STORE_I64((((buf) + (40)) >> 3) * 8, BigInt(Math.floor(atime / 1e3)));
+    LE_HEAP_STORE_U32((((buf) + (48)) >> 2) * 4, (atime % 1e3) * 1e3 * 1e3);
+    LE_HEAP_STORE_I64((((buf) + (56)) >> 3) * 8, BigInt(Math.floor(mtime / 1e3)));
+    LE_HEAP_STORE_U32((((buf) + (64)) >> 2) * 4, (mtime % 1e3) * 1e3 * 1e3);
+    LE_HEAP_STORE_I64((((buf) + (72)) >> 3) * 8, BigInt(Math.floor(ctime / 1e3)));
+    LE_HEAP_STORE_U32((((buf) + (80)) >> 2) * 4, (ctime % 1e3) * 1e3 * 1e3);
+    LE_HEAP_STORE_I64((((buf) + (88)) >> 3) * 8, BigInt(stat.ino));
     return 0;
   },
   writeStatFs(buf, stats) {
-    HEAPU32[(((buf) + (4)) >> 2)] = stats.bsize;
-    HEAPU32[(((buf) + (60)) >> 2)] = stats.bsize;
-    HEAP64[(((buf) + (8)) >> 3)] = BigInt(stats.blocks);
-    HEAP64[(((buf) + (16)) >> 3)] = BigInt(stats.bfree);
-    HEAP64[(((buf) + (24)) >> 3)] = BigInt(stats.bavail);
-    HEAP64[(((buf) + (32)) >> 3)] = BigInt(stats.files);
-    HEAP64[(((buf) + (40)) >> 3)] = BigInt(stats.ffree);
-    HEAPU32[(((buf) + (48)) >> 2)] = stats.fsid;
-    HEAPU32[(((buf) + (64)) >> 2)] = stats.flags;
+    LE_HEAP_STORE_U32((((buf) + (4)) >> 2) * 4, stats.bsize);
+    LE_HEAP_STORE_U32((((buf) + (60)) >> 2) * 4, stats.bsize);
+    LE_HEAP_STORE_I64((((buf) + (8)) >> 3) * 8, BigInt(stats.blocks));
+    LE_HEAP_STORE_I64((((buf) + (16)) >> 3) * 8, BigInt(stats.bfree));
+    LE_HEAP_STORE_I64((((buf) + (24)) >> 3) * 8, BigInt(stats.bavail));
+    LE_HEAP_STORE_I64((((buf) + (32)) >> 3) * 8, BigInt(stats.files));
+    LE_HEAP_STORE_I64((((buf) + (40)) >> 3) * 8, BigInt(stats.ffree));
+    LE_HEAP_STORE_U32((((buf) + (48)) >> 2) * 4, stats.fsid);
+    LE_HEAP_STORE_U32((((buf) + (64)) >> 2) * 4, stats.flags);
     // ST_NOSUID
-    HEAPU32[(((buf) + (56)) >> 2)] = stats.namelen;
+    LE_HEAP_STORE_U32((((buf) + (56)) >> 2) * 4, stats.namelen);
   },
   doMsync(addr, stream, len, flags, offset) {
     if (!FS.isFile(stream.node.mode)) {
@@ -3030,7 +3051,7 @@ function ___syscall_fcntl64(fd, cmd, varargs) {
         var arg = syscallGetVarargP();
         var offset = 0;
         // We're always unlocked.
-        HEAP16[(((arg) + (offset)) >> 1)] = 2;
+        LE_HEAP_STORE_I16((((arg) + (offset)) >> 1) * 2, 2);
         return 0;
       }
 
@@ -3066,10 +3087,10 @@ function ___syscall_ioctl(fd, op, varargs) {
         if (stream.tty.ops.ioctl_tcgets) {
           var termios = stream.tty.ops.ioctl_tcgets(stream);
           var argp = syscallGetVarargP();
-          HEAP32[((argp) >> 2)] = termios.c_iflag || 0;
-          HEAP32[(((argp) + (4)) >> 2)] = termios.c_oflag || 0;
-          HEAP32[(((argp) + (8)) >> 2)] = termios.c_cflag || 0;
-          HEAP32[(((argp) + (12)) >> 2)] = termios.c_lflag || 0;
+          LE_HEAP_STORE_I32(((argp) >> 2) * 4, termios.c_iflag || 0);
+          LE_HEAP_STORE_I32((((argp) + (4)) >> 2) * 4, termios.c_oflag || 0);
+          LE_HEAP_STORE_I32((((argp) + (8)) >> 2) * 4, termios.c_cflag || 0);
+          LE_HEAP_STORE_I32((((argp) + (12)) >> 2) * 4, termios.c_lflag || 0);
           for (var i = 0; i < 32; i++) {
             HEAP8[(argp + i) + (17)] = termios.c_cc[i] || 0;
           }
@@ -3093,10 +3114,10 @@ function ___syscall_ioctl(fd, op, varargs) {
         if (!stream.tty) return -59;
         if (stream.tty.ops.ioctl_tcsets) {
           var argp = syscallGetVarargP();
-          var c_iflag = HEAP32[((argp) >> 2)];
-          var c_oflag = HEAP32[(((argp) + (4)) >> 2)];
-          var c_cflag = HEAP32[(((argp) + (8)) >> 2)];
-          var c_lflag = HEAP32[(((argp) + (12)) >> 2)];
+          var c_iflag = LE_HEAP_LOAD_I32(((argp) >> 2) * 4);
+          var c_oflag = LE_HEAP_LOAD_I32((((argp) + (4)) >> 2) * 4);
+          var c_cflag = LE_HEAP_LOAD_I32((((argp) + (8)) >> 2) * 4);
+          var c_lflag = LE_HEAP_LOAD_I32((((argp) + (12)) >> 2) * 4);
           var c_cc = [];
           for (var i = 0; i < 32; i++) {
             c_cc.push(HEAP8[(argp + i) + (17)]);
@@ -3116,7 +3137,7 @@ function ___syscall_ioctl(fd, op, varargs) {
       {
         if (!stream.tty) return -59;
         var argp = syscallGetVarargP();
-        HEAP32[((argp) >> 2)] = 0;
+        LE_HEAP_STORE_I32(((argp) >> 2) * 4, 0);
         return 0;
       }
 
@@ -3141,8 +3162,8 @@ function ___syscall_ioctl(fd, op, varargs) {
         if (stream.tty.ops.ioctl_tiocgwinsz) {
           var winsize = stream.tty.ops.ioctl_tiocgwinsz(stream.tty);
           var argp = syscallGetVarargP();
-          HEAP16[((argp) >> 1)] = winsize[0];
-          HEAP16[(((argp) + (2)) >> 1)] = winsize[1];
+          LE_HEAP_STORE_I16(((argp) >> 1) * 2, winsize[0]);
+          LE_HEAP_STORE_I16((((argp) + (2)) >> 1) * 2, winsize[1]);
         }
         return 0;
       }
@@ -3260,7 +3281,7 @@ var _environ_get = (__environ, environ_buf) => {
   var envp = 0;
   for (var string of getEnvStrings()) {
     var ptr = environ_buf + bufSize;
-    HEAPU32[(((__environ) + (envp)) >> 2)] = ptr;
+    LE_HEAP_STORE_U32((((__environ) + (envp)) >> 2) * 4, ptr);
     bufSize += stringToUTF8(string, ptr, Infinity) + 1;
     envp += 4;
   }
@@ -3269,12 +3290,12 @@ var _environ_get = (__environ, environ_buf) => {
 
 var _environ_sizes_get = (penviron_count, penviron_buf_size) => {
   var strings = getEnvStrings();
-  HEAPU32[((penviron_count) >> 2)] = strings.length;
+  LE_HEAP_STORE_U32(((penviron_count) >> 2) * 4, strings.length);
   var bufSize = 0;
   for (var string of strings) {
     bufSize += lengthBytesUTF8(string) + 1;
   }
-  HEAPU32[((penviron_buf_size) >> 2)] = bufSize;
+  LE_HEAP_STORE_U32(((penviron_buf_size) >> 2) * 4, bufSize);
   return 0;
 };
 
@@ -3309,8 +3330,8 @@ function _fd_close(fd) {
 /** @param {number=} offset */ var doReadv = (stream, iov, iovcnt, offset) => {
   var ret = 0;
   for (var i = 0; i < iovcnt; i++) {
-    var ptr = HEAPU32[((iov) >> 2)];
-    var len = HEAPU32[(((iov) + (4)) >> 2)];
+    var ptr = LE_HEAP_LOAD_U32(((iov) >> 2) * 4);
+    var len = LE_HEAP_LOAD_U32((((iov) + (4)) >> 2) * 4);
     iov += 8;
     try {
       var curr = FS.read(stream, HEAP8, ptr, len, offset);
@@ -3338,7 +3359,7 @@ function _fd_read(fd, iov, iovcnt, pnum) {
   try {
     var stream = SYSCALLS.getStreamFromFD(fd);
     var num = doReadv(stream, iov, iovcnt);
-    HEAPU32[((pnum) >> 2)] = num;
+    LE_HEAP_STORE_U32(((pnum) >> 2) * 4, num);
     return 0;
   } catch (e) {
     if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
@@ -3358,7 +3379,7 @@ function _fd_seek(fd, offset, whence, newOffset) {
     if (isNaN(offset)) return 22;
     var stream = SYSCALLS.getStreamFromFD(fd);
     FS.llseek(stream, offset, whence);
-    HEAP64[((newOffset) >> 3)] = BigInt(stream.position);
+    LE_HEAP_STORE_I64(((newOffset) >> 3) * 8, BigInt(stream.position));
     if (stream.getdents && !offset && whence === 0) stream.getdents = null;
     // reset readdir state
     return 0;
@@ -3375,17 +3396,17 @@ function _fd_seek(fd, offset, whence, newOffset) {
   // socket send into multiple segments, breaking stream byte semantics.
   if (iovcnt == 1) {
     // Single iovec: write directly from HEAP8, no gather buffer needed.
-    return FS.write(stream, HEAP8, HEAPU32[((iov) >> 2)], HEAPU32[(((iov) + (4)) >> 2)], offset);
+    return FS.write(stream, HEAP8, LE_HEAP_LOAD_U32(((iov) >> 2) * 4), LE_HEAP_LOAD_U32((((iov) + (4)) >> 2) * 4), offset);
   }
   var total = 0;
   for (var i = 0, p = iov; i < iovcnt; i++, p += 8) {
-    total += HEAPU32[(((p) + (4)) >> 2)];
+    total += LE_HEAP_LOAD_U32((((p) + (4)) >> 2) * 4);
   }
   var view = new Uint8Array(total);
   var voff = 0;
   for (var i = 0; i < iovcnt; i++, iov += 8) {
-    var ptr = HEAPU32[((iov) >> 2)];
-    var len = HEAPU32[(((iov) + (4)) >> 2)];
+    var ptr = LE_HEAP_LOAD_U32(((iov) >> 2) * 4);
+    var len = LE_HEAP_LOAD_U32((((iov) + (4)) >> 2) * 4);
     view.set(HEAPU8.subarray(ptr, ptr + len), voff);
     voff += len;
   }
@@ -3396,12 +3417,19 @@ function _fd_write(fd, iov, iovcnt, pnum) {
   try {
     var stream = SYSCALLS.getStreamFromFD(fd);
     var num = doWritev(stream, iov, iovcnt);
-    HEAPU32[((pnum) >> 2)] = num;
+    LE_HEAP_STORE_U32(((pnum) >> 2) * 4, num);
     return 0;
   } catch (e) {
     if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
     return e.errno;
   }
+}
+
+LE_ATOMICS_NATIVE_BYTE_ORDER = (new Int8Array(new Int16Array([ 1 ]).buffer)[0] === 1) ? [ /* little endian */ (x => x), (x => x), undefined, (x => x) ] : [ /* big endian */ (x => x), (x => (((x & 65280) << 8) | ((x & 255) << 24)) >> 16), undefined, (x => ((x >> 24) & 255) | ((x >> 8) & 65280) | ((x & 65280) << 8) | ((x & 255) << 24)) ];
+
+function LE_HEAP_UPDATE() {
+  HEAPU16.unsigned = (x => x & 65535);
+  HEAPU32.unsigned = (x => x >>> 0);
 }
 
 FS.createPreloadedFile = FS_createPreloadedFile;
